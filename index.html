@@ -1,33 +1,87 @@
 <!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>Vibe - видео</title></head>
-<body style="text-align:center; font-family:sans-serif">
-  <h1>🎬 Vibe видео</h1>
-  <div id="list">Загружаю видео…</div>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZS-13 · Вайб-видео</title>
+<style>
+  body {
+    margin: 0; padding: 24px 16px 60px;
+    font-family: 'Segoe UI', sans-serif; text-align: center;
+    background: linear-gradient(160deg, #0f1226 0%, #1a1440 55%, #2b1a52 100%);
+    color: #eee; min-height: 100vh; box-sizing: border-box;
+  }
+  h1 { font-size: 1.9em; margin: 10px 0 4px; }
+  h1 span { background: linear-gradient(90deg, #7ee8fa, #c86dd7);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: #9aa; font-size: .95em; margin-bottom: 30px; }
+  #list { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; }
+  .card {
+    background: rgba(255,255,255,.06); border-radius: 16px; overflow: hidden;
+    width: 320px; cursor: pointer; transition: transform .2s, box-shadow .2s;
+    box-shadow: 0 6px 24px rgba(0,0,0,.45);
+  }
+  .card:hover { transform: translateY(-6px) scale(1.02);
+    box-shadow: 0 10px 34px rgba(200,109,215,.35); }
+  .card video { width: 100%; display: block; background: #000; }
+  .card .name { padding: 12px 14px; font-size: 1.05em; letter-spacing: .3px; }
+  #msg { color: #ffd66e; margin-top: 40px; }
+  /* полноэкранный просмотр */
+  #modal { display: none; position: fixed; inset: 0;
+    background: rgba(5,5,15,.92); z-index: 10;
+    align-items: center; justify-content: center; flex-direction: column; }
+  #modal.open { display: flex; }
+  #modal video { max-width: 94vw; max-height: 82vh; border-radius: 12px; }
+  #modal .cap { margin-top: 14px; font-size: 1.15em; }
+  #modal .hint { margin-top: 10px; color: #889; font-size: .9em; }
+</style>
+</head>
+<body>
+  <h1>🎬 <span>Вайб-видео</span></h1>
+  <div class="sub">семейный склад · ZS-13</div>
+  <div id="list"></div>
+  <div id="msg">Загружаю видео…</div>
+
+  <div id="modal" onclick="this.classList.remove('open'); mplayer.pause()">
+    <video id="mplayer" controls></video>
+    <div class="cap" id="mcap"></div>
+    <div class="hint">клик в любом месте — закрыть</div>
+  </div>
 
 <script>
 const REPO = 'zs-13studio/vibe-videos';
+const pretty = n => n.replace(/\.(mp4|webm)$/i, '')
+  .replace(/[_-]+/g, ' ')
+  .replace(/^(\d{4})-(\d{2})-(\d{2})\s*/, '$3.$2.$1 · ');
 
 fetch('https://api.github.com/repos/' + REPO + '/contents/')
-  .then(r => r.json())
+  .then(r => { if (!r.ok) throw new Error('GitHub ответил ' + r.status +
+      (r.status === 403 ? ' — лимит запросов, подожди полчаса' : ''));
+    return r.json(); })
   .then(files => {
-    const videos = files
-      .filter(f => /\.(mp4|webm)$/i.test(f.name))
+    const vids = files.filter(f => /\.(mp4|webm)$/i.test(f.name))
       .sort((a, b) => b.name.localeCompare(a.name));
     const list = document.getElementById('list');
-    list.innerHTML = '';
-    videos.forEach(f => {
-      const h = document.createElement('h3');
-      h.textContent = f.name.replace(/\.(mp4|webm)$/i, '');
+    const msg = document.getElementById('msg');
+    msg.style.display = vids.length ? 'none' : 'block';
+    if (!vids.length) msg.textContent = 'Видео не найдены — проверь имена файлов (.mp4)';
+    vids.forEach(f => {
+      const card = document.createElement('div');
+      card.className = 'card';
       const v = document.createElement('video');
-      v.controls = true;
-      v.preload = 'metadata';
-      v.width = 720;
-      v.src = f.name;
-      list.append(h, v);
+      v.controls = true; v.preload = 'metadata';
+      v.src = f.download_url;
+      const cap = document.createElement('div');
+      cap.className = 'name'; cap.textContent = pretty(f.name);
+      card.onclick = () => {
+        mplayer.src = v.src; mcap.textContent = pretty(f.name);
+        modal.classList.add('open'); mplayer.play();
+      };
+      card.append(v, cap);
+      list.append(card);
     });
-    if (!videos.length) list.textContent = 'Пока нет ни одного видео 🙂';
-  });
+  })
+  .catch(e => { msg.textContent = '⚠ ' + e.message; });
 </script>
 </body>
 </html>
